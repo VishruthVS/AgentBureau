@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       return NextResponse.json(await agentBureauPaidFlow(target), { status: 200 });
     }
 
-    if (!input.challenge || !input.paymentTxId) {
+    if (!input.challenge) {
       const challenge = createChallenge("agentbureau", price);
       return NextResponse.json(
         {
@@ -59,6 +59,9 @@ export async function POST(req: Request) {
     }
 
     const challenge = validateChallenge("agentbureau", price, input.challenge);
+    // HashPack versions differ in whether signAndExecuteTransaction returns
+    // the transaction ID. When absent, recover by matching the exact memo and
+    // amount in Mirror Node history; never resend the payment.
     const proof = await verifyChallenge(challenge, input.paymentTxId);
     const result = await agentBureauFlow({
       target,

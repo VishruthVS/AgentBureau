@@ -21,6 +21,7 @@ AgentBureau is a Hedera-native account and token due-diligence service. A custom
 - `TACHI_RECEIPT_ANCHOR_ADDRESS`
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
+- `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (Reown Cloud project ID for HashPack WalletConnect)
 
 Set `NEXT_PUBLIC_APP_URL=https://<your-vercel-domain>` and `AGENT_DOMAIN=<your-vercel-domain-without-https>` after the first Vercel deploy if you want a stable public Agent Card identity. Vercel hostnames are detected automatically when these are blank.
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { DAppConnector as DAppConnectorType } from "@hashgraph/hedera-wallet-connect";
 import {
   Alert,
   Button,
@@ -35,6 +36,8 @@ export default function AgentBureau() {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [wallet, setWallet] = useState<{ accountId: string; connector: DAppConnectorType } | null>(null);
+  const [walletBusy, setWalletBusy] = useState(false);
 
   async function requestReport() {
     setProgress(null);
@@ -60,6 +63,35 @@ export default function AgentBureau() {
     }
   }
 
+  async function connectWallet() {
+    setWalletBusy(true);
+    setError(null);
+    try {
+      const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
+      if (!projectId) throw new Error("Set NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID in your deployment environment first.");
+      const [{ DAppConnector, HederaChainId, HederaJsonRpcMethod, HederaSessionEvent }, { LedgerId }] = await Promise.all([
+        import("@hashgraph/hedera-wallet-connect"), import("@hiero-ledger/sdk"),
+      ]);
+      const connector = new DAppConnector(
+        { name: "AgentBureau", description: "Hedera due diligence reports", url: window.location.origin, icons: [] },
+        LedgerId.TESTNET,
+        projectId,
+        Object.values(HederaJsonRpcMethod),
+        [HederaSessionEvent.AccountsChanged, HederaSessionEvent.ChainChanged],
+        [HederaChainId.Testnet],
+      );
+      await connector.init({ logger: "error" });
+      const session = await connector.openModal();
+      const address = session.namespaces?.hedera?.accounts?.[0];
+      const accountId = address?.split(":").at(-1);
+      if (!accountId || !/^0\.0\.\d+$/.test(accountId)) throw new Error("No Hedera testnet account returned. Switch HashPack to testnet and reconnect.");
+      setWallet({ accountId, connector });
+      setTarget(accountId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally { setWalletBusy(false); }
+  }
+
   async function verifyExternalPayment() {
     if (!challenge || !paymentTxId.trim()) return;
     setBusy("verify");
@@ -78,6 +110,31 @@ export default function AgentBureau() {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function payFromHashPack() {
+    if (!challenge || !wallet) return;
+    setBusy("wallet-pay"); setError(null); setProgress("Approve the exact payment in HashPack…");
+    try {
+      const [{ TransferTransaction, AccountId, Hbar }, { transactionToBase64String }] = await Promise.all([
+        import("@hiero-ledger/sdk"), import("@hashgraph/hedera-wallet-connect"),
+      ]);
+      const tx = new TransferTransaction()
+        .addHbarTransfer(AccountId.fromString(wallet.accountId), Hbar.fromTinybars(`-${challenge.amountTinybar}`))
+        .addHbarTransfer(AccountId.fromString(challenge.payTo), Hbar.fromTinybars(challenge.amountTinybar))
+        .setTransactionMemo(challenge.memo);
+      const response = await wallet.connector.signAndExecuteTransaction({
+        signerAccountId: `hedera:testnet:${wallet.accountId}`,
+        transactionList: transactionToBase64String(tx),
+      });
+      const txId = response.result?.transactionId ?? (response as any).transactionId;
+      setPaymentTxId(txId ?? ""); setProgress("Payment submitted. Verifying the exact memo and amount on Hedera…");
+      const run = await postJson("/api/agentbureau", { target, challenge, ...(txId ? { paymentTxId: txId } : {}) });
+      if (run.status >= 400) throw new Error(errorText(run.data));
+      setResult(run.data); setChallenge(null); setPaymentTxId(""); setProgress("AgentBureau complete.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause)); setProgress(null);
+    } finally { setBusy(null); }
   }
 
   const flow = result?.result;
@@ -105,6 +162,10 @@ export default function AgentBureau() {
       </header>
 
       <Card title="Request a Hedera report" subtitle="Analyze a Hedera testnet account or HTS token using Mirror Node evidence.">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          {wallet ? <Pill tone="green">HashPack connected · {wallet.accountId}</Pill> : <Button variant="ghost" onClick={connectWallet} loading={walletBusy}>Connect HashPack</Button>}
+          {wallet && <button type="button" className="text-xs text-slate-500 underline" onClick={() => setWallet(null)}>Disconnect</button>}
+        </div>
         <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <Field label="Hedera account or token ID" hint="Example: 0.0.123456. The report covers recent transactions, token relationships, supply, and control metadata.">
             <TextInput
@@ -115,20 +176,20 @@ export default function AgentBureau() {
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button onClick={requestReport} loading={busy === "request"} disabled={!target || !!busy}>
-              Get payment quote
+              Get x402 payment request
             </Button>
           </div>
         </div>
-        <p className="mt-2 text-xs text-slate-600">Pay the quoted amount from your Hedera testnet wallet, then paste the transaction ID to verify and generate your report.</p>
+        <p className="mt-2 text-xs text-slate-600">Connect HashPack here to fill your account automatically, or enter an account or token ID to analyze.</p>
         {progress && <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm text-cyan-900">{progress}</div>}
         {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
       </Card>
 
       {challenge && (
         <Card
-          title="Payment challenge"
-          subtitle="Pay from your Hedera testnet wallet, then submit its transaction ID to run the report."
-          right={<Pill tone="amber">402</Pill>}
+          title="x402 payment request"
+          subtitle="Review the amount, recipient, and memo below. Nothing is sent until you choose Pay with HashPack."
+          right={<Pill tone="amber">HTTP 402</Pill>}
         >
           <div className="grid gap-2 sm:grid-cols-2">
             <Stat label="Amount" value={`${challenge.amountHbar} ℏ`} hint={`${challenge.amountTinybar} tinybar`} />
@@ -136,11 +197,12 @@ export default function AgentBureau() {
             <Stat label="Memo" value={<span className="font-mono text-xs">{challenge.memo}</span>} />
             <Stat label="Job id" value={<span className="font-mono text-xs">{challenge.jobId}</span>} />
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="self-center text-xs text-slate-500">
-              Transfer the exact amount with the exact memo shown above.
-            </span>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {wallet && <Button onClick={payFromHashPack} loading={busy === "wallet-pay"} disabled={!!busy}>Pay {challenge.amountHbar} ℏ</Button>}
           </div>
+          <p className="mt-2 text-xs text-slate-500">HashPack will ask you to approve the exact amount, recipient and memo.</p>
+          <details className="mt-4">
+            <summary className="text-xs font-medium text-slate-600">Already paid from another wallet?</summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="External payment transaction ID" hint="Pay the exact amount to the address above with the exact memo first.">
               <TextInput value={paymentTxId} onChange={(event) => setPaymentTxId(event.target.value)} placeholder="0.0.x@timestamp" />
@@ -149,6 +211,7 @@ export default function AgentBureau() {
               Verify payment &amp; run
             </Button>
           </div>
+          </details>
           <div className="mt-3">
             <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <summary className="text-xs font-medium text-slate-700">View payment request data</summary>
