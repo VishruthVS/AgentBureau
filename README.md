@@ -1,39 +1,31 @@
 # AgentBureau
 
-AgentBureau is a Hedera-native account and token due-diligence service. A customer submits a Hedera testnet account or HTS token ID; the agent reads Mirror Node account metadata, a bounded recent transaction sample, token relationships, supply policy, control keys, and recent token transfers. It sells an evidence-backed report for HBAR, records revenue, costs, and decisions on HCS, and issues an HTS receipt NFT. Tachi Signet anchors every completed report hash as its cross-chain proof layer; the report's data and economic core remain Hedera-native.
+AgentBureau is a Hedera-native account and token due-diligence service. A customer chooses a Hedera testnet account or HTS token ID; the agent reads Mirror Node account metadata, a bounded recent transaction sample, token relationships, supply policy, control keys, and recent token transfers. It sells an evidence-backed report for HBAR, records revenue, costs, and decisions on HCS, and issues an HTS receipt NFT. Tachi Signet anchors every completed report hash as its cross-chain proof layer; the report's data and economic core remain Hedera-native.
 
-## Deploy to Vercel
+## Configuration
 
-1. Create a Git repository from this folder and import it into Vercel. Use this folder as the project root and the default Next.js build settings.
-2. Create an Upstash Redis database and copy its REST URL and token from the database details. Production uses Redis for durable report storage and replay protection.
-3. Add the required environment variables below in Vercel Project Settings → Environment Variables. Do not put private keys in `NEXT_PUBLIC_*` variables.
-4. Deploy and open `/`. `/ledger` shows AgentBureau business events; HCS remains the public on-chain record.
+Copy `.env.example` to `.env` and fill in credentials for the networks and services you use. Keep `.env` private and never put server-side secrets in `NEXT_PUBLIC_*` variables. Hedera and Tachi keys identify the service agent; customers connect their own wallet separately through HashPack.
 
-### Required Vercel variables
+Core paid-report configuration:
 
-- `HEDERA_NETWORK=testnet`
-- `HEDERA_ACCOUNT_ID`
-- `HEDERA_PRIVATE_KEY`
-- `HCS_TOPIC_ID`
-- `HTS_RECEIPT_TOKEN_ID`
-- `TACHI_RPC_URL=https://rpc-signet.tachibtc.com`
-- `TACHI_PRIVATE_KEY`
-- `TACHI_RECEIPT_ANCHOR_ADDRESS`
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
-- `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` (Reown Cloud project ID for HashPack WalletConnect)
+- `HEDERA_NETWORK=testnet`, `HEDERA_ACCOUNT_ID`, and `HEDERA_PRIVATE_KEY` identify and authorize the agent's Hedera account. Fund it with testnet HBAR for HCS messages, HTS receipt minting, and transaction fees.
+- `HCS_TOPIC_ID` is the topic used for the public business ledger.
+- `HTS_RECEIPT_TOKEN_ID` is the receipt NFT collection. The agent account must have the required mint authority.
+- `TACHI_RPC_URL=https://rpc-signet.tachibtc.com`, `TACHI_PRIVATE_KEY`, and `TACHI_RECEIPT_ANCHOR_ADDRESS` configure the Tachi Signet report-hash anchor.
+- `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is the public Reown Cloud project ID used by HashPack WalletConnect. It is a browser-visible identifier, not a private key.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` enable shared durable storage and payment replay protection. Use a separate `UPSTASH_REDIS_PREFIX` per environment; defaults are `agentbureau:dev:` locally and `agentbureau:prod:` on Vercel.
 
-Set `NEXT_PUBLIC_APP_URL=https://<your-vercel-domain>` and `AGENT_DOMAIN=<your-vercel-domain-without-https>` after the first Vercel deploy if you want a stable public Agent Card identity. Vercel hostnames are detected automatically when these are blank.
+Optional configuration includes `NEXT_PUBLIC_APP_URL` and `AGENT_DOMAIN` for a stable Agent Card identity; `TACHI_CONTROL_TOKEN` for operator-only Tachi controls; `DATA_PROVIDER_ACCOUNT_ID` and `SUBCONTRACTOR_ACCOUNT_ID` for configured service-cost destinations; `BUILDER_ACCOUNT_IDS` to exclude builder wallets from qualifying revenue; and `OPENAI_API_KEY` plus both `OPENAI_*_HBAR_PER_1K_TOKENS` rates for optional, costed report commentary. `/api/status` reports configuration and storage health without exposing credentials.
 
-`DEMO_CUSTOMER_ACCOUNT_ID` and `DEMO_CUSTOMER_PRIVATE_KEY` are for local development only. Demo-payer endpoints are disabled in production; customers must pay from their own Hedera account and submit the transaction ID.
+The optional `DEMO_CUSTOMER_ACCOUNT_ID` and `DEMO_CUSTOMER_PRIVATE_KEY` are for local development only. Demo-payer routes are disabled in production and those payments are classified as capital, not customer revenue. Production customers pay from their own Hedera account.
 
 ### Tachi Signet proof layer
 
-`TACHI_PRIVATE_KEY` is the signer key for the report's Tachi Signet anchor. It is the local secret for the signer that controls the app's Tachi EVM address. Tachi does not provide a key that can be recovered from the deployed contract address. Use a key from your own Tachi/Bitcoin wallet or generate a fresh key locally with a secure wallet tool; store the 32-byte hex secret only in `.env` and never paste it into chat or commit it. The signer must also own spendable Signet VTXOs for gas. If using a `tb1p…` wallet key, the Tachi EVM guide requires the BIP-86 tweaked output private key. See the [Tachi EVM setup guide](https://docs.tachibtc.com/evm/).
+`TACHI_PRIVATE_KEY` is the signer key for the report's Tachi Signet anchor. It is the local secret for the signer that controls the app's Tachi EVM address. Tachi does not provide a key that can be recovered from the deployed contract address. Use a key you control and store the 32-byte hex secret only in `.env` or a server-side secret store; never paste it into chat or commit it. The signer must also own spendable Signet VTXOs for gas. If using a `tb1p…` wallet key, the Tachi EVM guide requires the BIP-86 tweaked output private key. See the [Tachi EVM setup guide](https://docs.tachibtc.com/evm/).
 
 The paid report flow requires Hedera for account/token evidence, HBAR payment, HCS ledger events, and HTS receipt issuance; it also requires Tachi Signet to anchor the report hash. The other Tachi contract flows remain available on `/tachi`. See [FINDINGS.md](FINDINGS.md) for current qualification evidence and open items.
 
-`TACHI_RPC_URL`, `TACHI_PRIVATE_KEY`, and `TACHI_RECEIPT_ANCHOR_ADDRESS` configure the required report anchor. `TACHI_CONTROL_TOKEN` protects the operator-only Tachi guarded flows page; set a long random secret. `DATA_PROVIDER_ACCOUNT_ID` and `SUBCONTRACTOR_ACCOUNT_ID` are optional testnet destinations for direct service costs; they are only transferred to when configured. Set `BUILDER_ACCOUNT_IDS` to exclude known builder wallets from recognized revenue. `OPENAI_API_KEY` optionally adds an LLM narrative; the deterministic report works without it. LLM enrichment runs only when both `OPENAI_INPUT_HBAR_PER_1K_TOKENS` and `OPENAI_OUTPUT_HBAR_PER_1K_TOKENS` are configured. These rates must be converted from the selected model's actual API price, and the usage-based HBAR amount is recorded as an estimated cost (not an on-chain transfer). Hedera transaction fees and Tachi Signet gas fees are separately recorded when usage succeeds. `PRICE_AGENTBUREAU_TINYBAR` defaults to `1500000000` (15 HBAR). `UPSTASH_REDIS_PREFIX` defaults to `agentbureau:dev:` locally and `agentbureau:prod:` on Vercel. Keep separate prefixes for local and production deployments. `/api/status` reports the selected backend and verifies the Upstash connection without exposing credentials.
+`TACHI_RPC_URL`, `TACHI_PRIVATE_KEY`, and `TACHI_RECEIPT_ANCHOR_ADDRESS` configure the required report anchor. `TACHI_CONTROL_TOKEN` protects the operator-only Tachi guarded flows page; set a long random secret. `DATA_PROVIDER_ACCOUNT_ID` and `SUBCONTRACTOR_ACCOUNT_ID` are optional testnet destinations for direct service costs; they are only transferred to when configured. Set `BUILDER_ACCOUNT_IDS` to exclude known builder wallets from recognized revenue. `OPENAI_API_KEY` optionally adds an LLM narrative; the deterministic report works without it. LLM enrichment runs only when both `OPENAI_INPUT_HBAR_PER_1K_TOKENS` and `OPENAI_OUTPUT_HBAR_PER_1K_TOKENS` are configured. These rates must be converted from the selected model's actual API price, and the usage-based HBAR amount is recorded as an estimated cost (not an on-chain transfer). Hedera transaction fees and Tachi Signet gas fees are separately recorded when usage succeeds. `PRICE_AGENTBUREAU_TINYBAR` defaults to `1500000000` (15 HBAR). `/api/status` reports the selected backend and verifies the Upstash connection without exposing credentials.
 
 When the agent balance falls below `MIN_FLOAT_HBAR`, optional provider transfers pause. The report price is static; balance policy does not raise it automatically. The Hedera agent account needs testnet HBAR for HCS messages and HTS minting, and its public key must control the receipt token supply key. `TACHI_PRIVATE_KEY` must have spendable Tachi Signet VTXOs. The `ReceiptAnchor` contract is already deployed; this folder includes its ABI/artifact snapshot, but does not deploy contracts on Vercel. Tachi anchoring is part of successful report delivery. Use testnet only.
 
@@ -52,7 +44,16 @@ npm install
 npm run dev
 ```
 
-Local development uses the JSON store when Upstash credentials are absent. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to switch local storage to your Upstash database. Vercel requires Upstash Redis; `/api/status` reports whether the configured backend is reachable. Use `agentbureau:dev:` locally and `agentbureau:prod:` in Vercel to keep data isolated.
+Local development uses the JSON store when Upstash credentials are absent. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use Upstash Redis locally. Production deployments should use durable Redis storage; `/api/status` reports whether the configured backend is reachable. Keep separate `UPSTASH_REDIS_PREFIX` values for local and production data.
+
+## Using the app
+
+1. Open `/` and select **Connect HashPack**. Choose a Hedera **testnet** account; its account ID fills the target field. You can also enter any Hedera testnet account ID or HTS token ID in `0.0.x` format.
+2. Select **Get x402 payment request**. The HTTP 402 challenge shows the exact HBAR amount, treasury account, unique memo, job ID, and expiry. It is bound to the report request.
+3. Select **Pay** to approve the exact HBAR transfer in HashPack. The wallet transaction includes the challenge memo. The app submits the returned transaction ID to the server, which checks payer, recipient, amount, memo, network, and confirmation using the Hedera Mirror Node. If you paid from another wallet, use the payment verification option and provide that transaction ID.
+4. Once confirmed, the service gathers Mirror Node evidence, creates the report, publishes ledger events to HCS, anchors the report hash on Tachi Signet, and attempts to mint an HTS receipt NFT. The report links to the payment, Tachi transaction, and receipt when available. `/ledger` displays business events; `/tachi` contains the guarded Tachi contract flows.
+
+Hedera confirmation and network calls can take time. Retry pending verification with the same transaction ID; do not send another payment for the same challenge.
 
 
 ## Hedera evidence and scoring
