@@ -177,6 +177,9 @@ export default function AgentBureau() {
   const payment = result?.payment ?? result?.proof;
   const nft = flow?.nft;
   const tokenId = status?.config?.hedera?.receiptTokenId;
+  // The demo payer endpoint is intentionally blocked in production to prevent
+  // visitors from spending the server's configured Hedera account balance.
+  const demoPayerEnabled = process.env.NODE_ENV !== "production" && !status?.demoCustomerMissing?.length;
   const nftUrl =
     tokenId && nft?.serials?.[0]
       ? `${status?.config?.hedera?.explorer}/token/${tokenId}?serial=${nft.serials[0]}`
@@ -210,12 +213,13 @@ export default function AgentBureau() {
             <Button variant="ghost" onClick={requestReport} loading={busy === "request"} disabled={!target || !!busy}>
               Show 402 challenge
             </Button>
-            <Button onClick={oneClick} loading={busy === "auto"} disabled={!target || !!busy || !!status?.demoCustomerMissing?.length}>
-              Pay &amp; run
+            <Button onClick={oneClick} loading={busy === "auto"} disabled={!target || !!busy || !demoPayerEnabled}>
+              {process.env.NODE_ENV === "production" ? "Demo payer disabled in production" : "Pay &amp; run"}
             </Button>
           </div>
         </div>
-        {!status?.demoCustomerMissing?.length && <p className="mt-2 text-xs text-amber-300/80">The configured demo payer is for local testing only. Its payment is logged as capital, not qualifying revenue.</p>}
+        {demoPayerEnabled && <p className="mt-2 text-xs text-amber-300/80">The configured demo payer is for local testing only. Its payment is logged as capital, not qualifying revenue.</p>}
+        {process.env.NODE_ENV === "production" && <p className="mt-2 text-xs text-slate-400">To run a paid report here, pay the challenge from an external Hedera testnet wallet and enter its transaction ID below.</p>}
         {progress && <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-cyan-900/70 bg-cyan-950/30 px-3 py-2 text-sm text-cyan-200">{progress}</div>}
         {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
       </Card>
@@ -223,7 +227,7 @@ export default function AgentBureau() {
       {challenge && (
         <Card
           title="Payment challenge"
-          subtitle="Pay from any Hedera testnet wallet, then submit its transaction ID, or use the optional demo payer."
+          subtitle={demoPayerEnabled ? "Pay from any Hedera testnet wallet, then submit its transaction ID, or use the optional demo payer." : "Pay from an external Hedera testnet wallet, then submit its transaction ID to run the report."}
           right={<Pill tone="amber">402</Pill>}
         >
           <div className="grid gap-2 sm:grid-cols-2">
@@ -233,11 +237,13 @@ export default function AgentBureau() {
             <Stat label="Job id" value={<span className="font-mono text-xs">{challenge.jobId}</span>} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={payAndRun} loading={busy === "pay" || busy === "auto"} disabled={!!busy || !!paymentTxId.trim() || !!status?.demoCustomerMissing?.length}>
-              {busy === "pay" || busy === "auto" ? "Sending HBAR and verifying…" : paymentTxId.trim() ? "Payment submitted — verify below" : "Pay with demo customer & verify"}
+            <Button onClick={payAndRun} loading={busy === "pay" || busy === "auto"} disabled={!!busy || !!paymentTxId.trim() || !demoPayerEnabled}>
+              {busy === "pay" || busy === "auto" ? "Sending HBAR and verifying…" : paymentTxId.trim() ? "Payment submitted — verify below" : demoPayerEnabled ? "Pay with demo customer & verify" : "Demo payer disabled in production"}
             </Button>
             <span className="self-center text-xs text-slate-500">
-              {status?.demoCustomerMissing?.length
+              {!demoPayerEnabled
+                ? "Demo payments are disabled on the deployed site. Pay from an independent wallet and submit its transaction ID."
+                : status?.demoCustomerMissing?.length
                 ? "Optional one-click payer is not configured. Pay from another testnet account and enter its transaction ID."
                 : "Development test only: demo payments are logged as capital, never revenue. Use an independent customer wallet for hackathon revenue evidence."}
             </span>
