@@ -60,48 +60,6 @@ export default function AgentBureau() {
     }
   }
 
-  async function payAndRun() {
-    if (!challenge) return;
-    setBusy("pay");
-    setError(null);
-    setProgress("Sending the quoted HBAR and waiting for Hedera Mirror Node confirmation. Indexing can take several seconds.");
-    try {
-      const pay = await postJson("/api/pay", {
-        idea: "agentbureau",
-        amountTinybar: challenge.amountTinybar,
-        jobId: challenge.jobId,
-      });
-      if (pay.status >= 400) {
-        const submitted = (pay.data as any).payment;
-        if (submitted?.txId) {
-          setPaymentTxId(submitted.txId);
-          setChallenge((pay.data as any).challenge ?? challenge);
-          setProgress(null);
-          throw new Error(`HBAR was submitted as ${submitted.txId}, but Mirror Node verification is still pending. The transaction ID is saved below; click “Verify payment & run” to retry without sending another payment.`);
-        }
-        throw new Error(errorText(pay.data));
-      }
-      const txId = (pay.data as any).payment.txId;
-      setPaymentTxId(txId);
-      setProgress("Payment confirmed. Analyzing Hedera account/token evidence, recording the HCS ledger entries, anchoring the report on Tachi, and issuing the HTS receipt.");
-      const run = await postJson("/api/agentbureau", {
-        target: target,
-        challenge,
-        paymentTxId: txId,
-      });
-      if (run.status >= 400) throw new Error(errorText(run.data));
-      setResult(run.data);
-      setChallenge(null);
-      setPaymentTxId("");
-      setProgress("AgentBureau complete.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setProgress(null);
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function verifyExternalPayment() {
     if (!challenge || !paymentTxId.trim()) return;
     setBusy("verify");
@@ -122,64 +80,10 @@ export default function AgentBureau() {
     }
   }
 
-  async function oneClick() {
-    setBusy("auto");
-    setError(null);
-    setResult(null);
-    setChallenge(null);
-    setPaymentTxId("");
-    setProgress("Getting the AgentBureau 402 payment quote…");
-    try {
-      const quote = await postJson("/api/agentbureau", { target });
-      if (quote.status !== 402) {
-        throw new Error(quote.status >= 400 ? errorText(quote.data) : "The server did not return a payment challenge.");
-      }
-      const nextChallenge = (quote.data as any).challenge as Challenge;
-      setChallenge(nextChallenge);
-      setProgress("Sending the quoted HBAR and waiting for Hedera Mirror Node confirmation. Indexing can take several seconds.");
-      const pay = await postJson("/api/pay", {
-        idea: "agentbureau",
-        amountTinybar: nextChallenge.amountTinybar,
-        jobId: nextChallenge.jobId,
-      });
-      if (pay.status >= 400) {
-        const submitted = (pay.data as any).payment;
-        if (submitted?.txId) {
-          setPaymentTxId(submitted.txId);
-          setChallenge((pay.data as any).challenge ?? challenge);
-          setProgress(null);
-          throw new Error(`HBAR was submitted as ${submitted.txId}, but Mirror Node verification is still pending. The transaction ID is saved below; click “Verify payment & run” to retry without sending another payment.`);
-        }
-        throw new Error(errorText(pay.data));
-      }
-      const txId = (pay.data as any).payment.txId;
-      setPaymentTxId(txId);
-      setProgress("Payment confirmed. Analyzing Hedera account/token evidence, recording the HCS ledger entries, anchoring the report on Tachi, and issuing the HTS receipt.");
-      const run = await postJson("/api/agentbureau", {
-        target,
-        challenge: nextChallenge,
-        paymentTxId: txId,
-      });
-      if (run.status >= 400) throw new Error(errorText(run.data));
-      setResult(run.data);
-      setChallenge(null);
-      setPaymentTxId("");
-      setProgress("AgentBureau complete.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setProgress(null);
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const flow = result?.result;
   const payment = result?.payment ?? result?.proof;
   const nft = flow?.nft;
   const tokenId = status?.config?.hedera?.receiptTokenId;
-  // The demo payer endpoint is intentionally blocked in production to prevent
-  // visitors from spending the server's configured Hedera account balance.
-  const demoPayerEnabled = process.env.NODE_ENV !== "production" && !status?.demoCustomerMissing?.length;
   const nftUrl =
     tokenId && nft?.serials?.[0]
       ? `${status?.config?.hedera?.explorer}/token/${tokenId}?serial=${nft.serials[0]}`
@@ -192,8 +96,8 @@ export default function AgentBureau() {
           <Pill tone="green">Idea 1</Pill>
           <Pill tone="slate">Paid report</Pill>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold text-white">AgentBureau</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-400">
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">AgentBureau</h1>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
           A Hedera-native due-diligence service. It analyzes account history, HBAR and HTS activity, token supply and
           control keys, sells the evidence-backed report for HBAR, records its books on HCS, and issues an HTS receipt.
           It anchors each report hash on Tachi Signet. The agent pays configured data or subcontractor costs from its Hedera balance and pauses optional spending below its float threshold.
@@ -210,24 +114,20 @@ export default function AgentBureau() {
             />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" onClick={requestReport} loading={busy === "request"} disabled={!target || !!busy}>
-              Show 402 challenge
-            </Button>
-            <Button onClick={oneClick} loading={busy === "auto"} disabled={!target || !!busy || !demoPayerEnabled}>
-              {process.env.NODE_ENV === "production" ? "Demo payer disabled in production" : "Pay &amp; run"}
+            <Button onClick={requestReport} loading={busy === "request"} disabled={!target || !!busy}>
+              Get payment quote
             </Button>
           </div>
         </div>
-        {demoPayerEnabled && <p className="mt-2 text-xs text-amber-300/80">The configured demo payer is for local testing only. Its payment is logged as capital, not qualifying revenue.</p>}
-        {process.env.NODE_ENV === "production" && <p className="mt-2 text-xs text-slate-400">To run a paid report here, pay the challenge from an external Hedera testnet wallet and enter its transaction ID below.</p>}
-        {progress && <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-cyan-900/70 bg-cyan-950/30 px-3 py-2 text-sm text-cyan-200">{progress}</div>}
+        <p className="mt-2 text-xs text-slate-600">Pay the quoted amount from your Hedera testnet wallet, then paste the transaction ID to verify and generate your report.</p>
+        {progress && <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm text-cyan-900">{progress}</div>}
         {error && <div className="mt-3"><Alert tone="error">{error}</Alert></div>}
       </Card>
 
       {challenge && (
         <Card
           title="Payment challenge"
-          subtitle={demoPayerEnabled ? "Pay from any Hedera testnet wallet, then submit its transaction ID, or use the optional demo payer." : "Pay from an external Hedera testnet wallet, then submit its transaction ID to run the report."}
+          subtitle="Pay from your Hedera testnet wallet, then submit its transaction ID to run the report."
           right={<Pill tone="amber">402</Pill>}
         >
           <div className="grid gap-2 sm:grid-cols-2">
@@ -237,15 +137,8 @@ export default function AgentBureau() {
             <Stat label="Job id" value={<span className="font-mono text-xs">{challenge.jobId}</span>} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button onClick={payAndRun} loading={busy === "pay" || busy === "auto"} disabled={!!busy || !!paymentTxId.trim() || !demoPayerEnabled}>
-              {busy === "pay" || busy === "auto" ? "Sending HBAR and verifying…" : paymentTxId.trim() ? "Payment submitted — verify below" : demoPayerEnabled ? "Pay with demo customer & verify" : "Demo payer disabled in production"}
-            </Button>
             <span className="self-center text-xs text-slate-500">
-              {!demoPayerEnabled
-                ? "Demo payments are disabled on the deployed site. Pay from an independent wallet and submit its transaction ID."
-                : status?.demoCustomerMissing?.length
-                ? "Optional one-click payer is not configured. Pay from another testnet account and enter its transaction ID."
-                : "Development test only: demo payments are logged as capital, never revenue. Use an independent customer wallet for hackathon revenue evidence."}
+              Transfer the exact amount with the exact memo shown above.
             </span>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -257,7 +150,10 @@ export default function AgentBureau() {
             </Button>
           </div>
           <div className="mt-3">
-            <Pre data={challenge} maxHeight="10rem" />
+            <details className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <summary className="text-xs font-medium text-slate-700">View payment request data</summary>
+              <div className="mt-2"><Pre data={challenge} maxHeight="10rem" /></div>
+            </details>
           </div>
         </Card>
       )}
@@ -275,8 +171,8 @@ export default function AgentBureau() {
             />
           </div>
 
-          <Card title={flow.report.target} subtitle="Generated from live evidence. Rendered as text so nothing is hidden.">
-            <div className="mb-3 flex flex-wrap gap-2 text-xs">
+          <Card title={<span className="text-lg">Report for {flow.report.target}</span>} subtitle={`Collected ${new Date(flow.report.evidence?.collectedAt ?? Date.now()).toLocaleString()} · Based on Hedera Mirror Node public data`}>
+            <div className="mb-5 flex flex-wrap gap-2 text-xs">
               {payment && (
                 <LinkOut href={payment.explorerUrl}>payment tx (HashScan)</LinkOut>
               )}
@@ -284,11 +180,102 @@ export default function AgentBureau() {
               {nft?.explorerUrl && <LinkOut href={nft.explorerUrl}>NFT mint tx</LinkOut>}
               {nftUrl && <LinkOut href={nftUrl}>NFT on HashScan</LinkOut>}
             </div>
-            <Pre data={flow.report.markdown} maxHeight="36rem" />
-          </Card>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)]">
+              <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Overall assessment</div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-5xl font-semibold tracking-tight text-slate-950">{flow.report.score}</span>
+                      <span className="text-sm text-slate-500">/ 100</span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">
+                      {flow.report.verdict === "low"
+                        ? "The observed signals are relatively healthy. Start with small limits and keep monitoring."
+                        : flow.report.verdict === "medium"
+                          ? "The account may be usable with limits. Review custody and administrator controls before larger exposure."
+                          : "The observed signals call for manual review and strict limits before transacting."}
+                    </p>
+                  </div>
+                  <Pill tone={flow.report.verdict === "low" ? "green" : flow.report.verdict === "medium" ? "amber" : "red"}>
+                    {flow.report.verdict} observed risk
+                  </Pill>
+                </div>
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-full rounded-full bg-emerald-700" style={{ width: `${Math.max(0, Math.min(100, flow.report.score))}%` }} />
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Higher scores mean more favorable observed signals. This is a heuristic, not a probability or security audit.</p>
+              </section>
 
-          <Card title="Flow record" subtitle="Hedera evidence, score factors, and transaction references returned by the report workflow.">
-            <Pre data={result} maxHeight="30rem" />
+              <section className="grid grid-cols-2 gap-3">
+                <Stat label="Confidence" value={flow.report.scoreModel?.confidence ?? "unknown"} />
+                <Stat label="Evidence coverage" value={`${flow.report.scoreModel?.coverage ?? 0}%`} />
+                <Stat label="Signals assessed" value={`${flow.report.scoreModel?.factors?.filter((factor: any) => factor.score !== undefined).length ?? 0} of ${flow.report.scoreModel?.factors?.length ?? 0}`} />
+                <Stat label="Report fingerprint" value={<span className="font-mono text-xs">{flow.report.contentHash.slice(0, 12)}…</span>} hint="On-chain anchor linked above" />
+              </section>
+            </div>
+
+            <section className="mt-6">
+              <div className="mb-3 flex items-end justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">What we checked</h3>
+                  <p className="mt-1 text-xs text-slate-600">Each factor contributes to the overall indicator. “Not assessed” means the public data did not support a score.</p>
+                </div>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {(flow.report.scoreModel?.factors ?? []).map((factor: any) => (
+                  <article key={factor.name} className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="text-sm font-semibold text-slate-900">{factor.name}</h4>
+                        <p className="mt-1 text-xs leading-5 text-slate-600">{factor.rationale}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-lg font-semibold text-slate-900">{factor.score === undefined ? "—" : `${factor.score}`}</div>
+                        <div className="text-[10px] text-slate-500">{factor.score === undefined ? "not assessed" : `/ 100 · ${factor.weight}%`}</div>
+                      </div>
+                    </div>
+                    {factor.score !== undefined && <div className="mt-3 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-sky-700" style={{ width: `${Math.max(0, Math.min(100, factor.score))}%` }} /></div>}
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-6">
+              <h3 className="text-sm font-semibold text-slate-900">Recommended guardrails</h3>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ["Per transaction", flow.report.score >= 75 ? "Up to 5% of treasury" : flow.report.score >= 50 ? "Up to 2% of treasury" : "Up to 0.5% of treasury"],
+                  ["Daily limit", flow.report.score >= 75 ? "Up to 15% of treasury" : flow.report.score >= 50 ? "Up to 5% of treasury" : "Up to 1% of treasury"],
+                  ["Counterparties", "Use an allowlist"],
+                  ["Payment cooldown", "15 minutes"],
+                ].map(([label, value]) => <div key={label} className="rounded-lg bg-emerald-50 px-3 py-2"><div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">{label}</div><div className="mt-1 text-xs font-medium text-emerald-950">{value}</div></div>)}
+              </div>
+            </section>
+
+            <details className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <summary className="text-sm font-semibold text-slate-800">Detailed evidence ({flow.report.evidence?.items?.length ?? 0} items)</summary>
+              <div className="mt-3 divide-y divide-slate-200">
+                {(flow.report.evidence?.items ?? []).map((item: any, index: number) => (
+                  <div key={`${item.label}-${index}`} className="grid gap-1 py-3 sm:grid-cols-[190px_1fr] sm:gap-4">
+                    <div className="text-xs font-medium text-slate-600">{item.label}</div>
+                    <div className="break-words text-sm leading-6 text-slate-800">{item.url ? <LinkOut href={item.url}>{item.value}</LinkOut> : item.value}</div>
+                  </div>
+                ))}
+              </div>
+            </details>
+
+            <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <summary className="text-sm font-semibold text-slate-800">Methodology and limitations</summary>
+              <p className="mt-3 text-sm leading-6 text-slate-700">AgentBureau Hedera v3 is a deterministic, hand-weighted indicator, not machine learning, a calibrated probability, security audit or comprehensive forensic review. It uses a bounded recent transaction sample and public Mirror Node account/token metadata. Missing evidence pulls the indicator toward neutral and lowers confidence. Account age and counterparty diversity are weak context signals, not proof of trust or wrongdoing. It cannot establish beneficial ownership, intent, or off-chain facts; it is not financial advice.</p>
+              <div className="mt-3"><Pre data={flow.report.markdown} maxHeight="24rem" /></div>
+            </details>
+
+            <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <summary className="text-sm font-semibold text-slate-800">Raw technical record</summary>
+              <p className="mb-2 mt-2 text-xs text-slate-600">Full response returned by the workflow, for auditors and developers.</p>
+              <Pre data={result} maxHeight="30rem" />
+            </details>
           </Card>
         </>
       )}

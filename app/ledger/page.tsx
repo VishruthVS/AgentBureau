@@ -51,13 +51,13 @@ export default function Ledger() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Ledger</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-400">
+          <h1 className="text-2xl font-semibold text-slate-950">Ledger</h1>
+          <p className="mt-1 max-w-3xl text-sm text-slate-600">
             The local index and the public HCS topic. Revenue is external customer money; capital is never counted as
             revenue.
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-slate-400">
+        <label className="flex items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
           auto-refresh 5s
         </label>
@@ -70,7 +70,7 @@ export default function Ledger() {
         <Stat label="HBAR revenue" value={hbar ? `${hbar.revenue} ℏ` : "—"} hint={`${hbar?.events ?? 0} events`} />
         <Stat label="HBAR cost" value={hbar ? `${hbar.cost} ℏ` : "—"} />
         <Stat label="Gross profit" value={hbar ? `${hbar.grossProfit} ℏ` : "—"} hint={hbar ? `margin ${(hbar.margin * 100).toFixed(1)}%` : undefined} />
-        <Stat label="Tachi" value={usdc ? `${usdc.revenue} in / ${usdc.cost} out` : "—"} hint="escrow demo asset" />
+        <Stat label="Tachi" value={usdc ? `${usdc.revenue} in / ${usdc.cost} out` : "—"} hint="escrow test asset" />
         <Stat label="Tachi gas" value={tachiSats ? `${tachiSats.cost} sats` : "—"} hint="Signet execution fees" />
       </div>
 
@@ -78,7 +78,7 @@ export default function Ledger() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-xs">
             <thead className="text-slate-500">
-              <tr className="border-b border-white/10">
+              <tr className="border-b border-slate-200">
                 <th className="py-2 pr-3">Business</th>
                 <th className="py-2 pr-3">HBAR revenue</th>
                 <th className="py-2 pr-3">HBAR cost</th>
@@ -90,14 +90,14 @@ export default function Ledger() {
             </thead>
             <tbody>
               {Object.entries(data?.byIdea ?? {}).map(([idea, row]: [string, any]) => (
-                <tr key={idea} className="border-b border-white/5 text-slate-300">
-                  <td className="py-2 pr-3 font-medium text-slate-200">{ideaNames[idea] ?? idea}</td>
+                <tr key={idea} className="border-b border-slate-100 text-slate-700">
+                  <td className="py-2 pr-3 font-medium text-slate-900">{ideaNames[idea] ?? idea}</td>
                   <td className="py-2 pr-3">{row.revenue} ℏ</td>
                   <td className="py-2 pr-3">{row.cost} ℏ</td>
-                  <td className={`py-2 pr-3 ${row.grossProfit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                  <td className={`py-2 pr-3 ${row.grossProfit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                     {row.grossProfit} ℏ
                   </td>
-                  <td className={`py-2 pr-3 ${(row.tachiUsdc?.grossProfit ?? 0) >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                  <td className={`py-2 pr-3 ${(row.tachiUsdc?.grossProfit ?? 0) >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                     {row.tachiUsdc ? `${row.tachiUsdc.revenue} in / ${row.tachiUsdc.cost} out` : "—"}
                   </td>
                   <td className="py-2 pr-3">{(row.margin * 100).toFixed(1)}%</td>
@@ -113,7 +113,7 @@ export default function Ledger() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-xs">
             <thead className="text-slate-500">
-              <tr className="border-b border-white/10">
+              <tr className="border-b border-slate-200">
                 <th className="py-2 pr-3">Time</th>
                 <th className="py-2 pr-3">Business</th>
                 <th className="py-2 pr-3">Type</th>
@@ -126,13 +126,13 @@ export default function Ledger() {
             </thead>
             <tbody>
               {(data?.ledger ?? []).map((event: any) => (
-                <tr key={event.id} className="border-b border-white/5 text-slate-300">
+                <tr key={event.id} className="border-b border-slate-100 text-slate-700">
                   <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{new Date(event.ts).toLocaleTimeString()}</td>
                   <td className="py-2 pr-3">{ideaNames[event.idea] ?? event.idea}</td>
                   <td className="py-2 pr-3">
                     <Pill tone={typeTone[event.type] ?? "slate"}>{event.type}</Pill>
                   </td>
-                  <td className={`py-2 pr-3 text-right ${event.type === "revenue" ? "text-emerald-300" : event.type === "cost" ? "text-rose-300" : ""}`}>
+                  <td className={`py-2 pr-3 text-right ${event.type === "revenue" ? "text-emerald-700" : event.type === "cost" ? "text-rose-700" : ""}`}>
                     {event.amount} {event.asset === "HBAR" ? "ℏ" : event.asset === "TACHI_SATS" ? "sats" : "tUSDC"}
                   </td>
                   <td className="max-w-[10rem] truncate py-2 pr-3 font-mono text-[10px]">{event.counterparty}</td>
@@ -152,7 +152,7 @@ export default function Ledger() {
               {(data?.ledger ?? []).length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-6 text-center text-slate-500">
-                    No events yet. Run a demo to create the first revenue line.
+                    No events yet. Complete a paid service request to create the first revenue line.
                   </td>
                 </tr>
               )}
@@ -166,12 +166,15 @@ export default function Ledger() {
           {data?.hcs?.error && <Alert tone="warn">{data.hcs.error}</Alert>}
           <div className="mt-2 space-y-2">
             {(data?.hcs?.messages ?? []).map((message: any) => (
-              <div key={message.sequence} className="rounded-lg border border-white/10 bg-black/20 p-2">
+              <div key={message.sequence} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
                 <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
                   <span>seq #{message.sequence}</span>
                   <LinkOut href={message.explorerUrl}>HashScan</LinkOut>
                 </div>
-                <Pre data={message.message} maxHeight="10rem" />
+                <details>
+                  <summary className="text-xs font-medium text-slate-700">View message data</summary>
+                  <div className="mt-2"><Pre data={message.message} maxHeight="10rem" /></div>
+                </details>
               </div>
             ))}
             {!!data && (data?.hcs?.messages ?? []).length === 0 && (
@@ -185,18 +188,18 @@ export default function Ledger() {
         <Card title="Recent artifacts" subtitle="Reports, signals and jobs stored by the service layer.">
           <div className="space-y-3">
             {(data?.reports ?? []).map((report: any) => (
-              <div key={report.id} className="rounded-lg border border-white/10 bg-black/20 p-2 text-xs">
+              <div key={report.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-slate-200">report {report.target}</span>
+                  <span className="font-medium text-slate-900">report {report.target}</span>
                   <Pill tone="green">{report.score}/100</Pill>
                 </div>
                 <div className="mt-1 text-slate-500">{new Date(report.createdAt).toLocaleString()}</div>
               </div>
             ))}
             {(data?.signals ?? []).map((signal: any) => (
-              <div key={signal.id} className="rounded-lg border border-white/10 bg-black/20 p-2 text-xs">
+              <div key={signal.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-slate-200">{signal.pair}</span>
+                  <span className="font-medium text-slate-900">{signal.pair}</span>
                   <Pill tone={signal.signal === "long" ? "green" : signal.signal === "short" ? "red" : "slate"}>
                     {signal.signal}
                   </Pill>
@@ -207,9 +210,9 @@ export default function Ledger() {
               </div>
             ))}
             {(data?.jobs ?? []).map((job: any) => (
-              <div key={job.id} className="rounded-lg border border-white/10 bg-black/20 p-2 text-xs">
+              <div key={job.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-slate-200">
+                  <span className="font-medium text-slate-900">
                     {ideaNames[job.idea]} job
                   </span>
                   <Pill tone={job.status === "approved" || job.status === "delivered" ? "green" : "slate"}>{job.status}</Pill>

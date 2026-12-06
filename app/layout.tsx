@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-950 text-slate-100 antialiased">
+      <body className="min-h-screen text-slate-800 antialiased">
         <Nav />
         <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
         <footer className="mx-auto w-full max-w-6xl px-4 pb-10 text-xs text-slate-500 sm:px-6 lg:px-8">
