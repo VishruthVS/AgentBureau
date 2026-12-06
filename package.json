@@ -1,0 +1,39 @@
+{
+  "name": "agentbureau",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Evidence-backed due-diligence reports with Hedera payments and Tachi proof anchoring",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit --incremental false"
+  },
+  "dependencies": {
+    "@hiero-ledger/sdk": "2.91.0",
+    "@noble/curves": "^2.0.1",
+    "@scure/base": "^2.2.0",
+    "@tachibtc/tachi-sdk-ts": "0.3.0",
+    "@tachibtc/taurus-vault-core": "^0.4.1",
+    "bs58": "^6.0.0",
+    "dotenv": "^17.2.3",
+    "next": "16.3.7",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "solc": "0.8.39",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "tsx": "^4.20.6",
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

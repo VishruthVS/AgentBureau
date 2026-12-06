@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1100px 600px at 15% -10%, rgba(16, 185, 129, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 90% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+    #06080b;
+}
+
+::selection {
+  background: rgba(16, 185, 129, 0.35);
+}
+
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

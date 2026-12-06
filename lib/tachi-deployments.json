@@ -1,0 +1,38 @@
+{
+  "chainId": "0x54434849",
+  "network": "tachi-signet",
+  "deployedAt": "2026-12-05T19:07:26.946Z",
+  "deployer": "0x2b2ef4fc5186a0102a72369a8f8c42211cc1cd56",
+  "contracts": {
+    "MockToken": {
+      "address": "0xbb9b40e5ced6e6d86e2b5321492eb86c790d7b09",
+      "txHash": "12bea5b7dc3e74b79210acefc84511d55f3d482aadeaf202011551c98e8b72b9",
+      "explorerUrl": "https://signet.tachibtcscan.com/tx/12bea5b7dc3e74b79210acefc84511d55f3d482aadeaf202011551c98e8b72b9"
+    },
+    "AgentRegistry": {
+      "address": "0x376d71b7030bdd37618076d4824664fabceea3a8",
+      "txHash": "dd8ca7e7023be1460866efa3d84a8cbc94eef9f55ae8e6f10bd05408f8a1b87f",
+      "explorerUrl": "https://signet.tachibtcscan.com/tx/dd8ca7e7023be1460866efa3d84a8cbc94eef9f55ae8e6f10bd05408f8a1b87f"
+    },
+    "JobEscrow": {
+      "address": "0x7d519a58e7949a0c58d1a4adb227ccd661d3e23c",
+      "txHash": "306e0584133d81fb04123e9da205a334d1a14d509478f4469c11de403bfd0cbd",
+      "explorerUrl": "https://signet.tachibtcscan.com/tx/306e0584133d81fb04123e9da205a334d1a14d509478f4469c11de403bfd0cbd"
+    },
+    "SpendVault": {
+      "address": "0x603bdb7e40761c8e1f491096941c2aa9ec884338",
+      "txHash": "f8f58b9d0ba35d8a4b4c3356870d1b82ad40ec514e86cfdc3a644577dd0a0b13",
+      "explorerUrl": "https://signet.tachibtcscan.com/tx/f8f58b9d0ba35d8a4b4c3356870d1b82ad40ec514e86cfdc3a644577dd0a0b13"
+    },
+    "ReceiptAnchor": {
+      "address": "0xac7479f5f30a2bde4ef60fb47e9d0f792e89ac2a",
+      "txHash": "5e12a9fef310448e1c3e12b14497a164d4fd0000866cb26a62275c313a2f1221",
+      "explorerUrl": "https://signet.tachibtcscan.com/tx/5e12a9fef310448e1c3e12b14497a164d4fd0000866cb26a62275c313a2f1221"
+    },
+    "RiskVault": {
+      "address": "0x5fc01b43a8ee3b1f471e416e15273f9572419db5",
+      "txHash": "6b6b343704eab1d0a1b79ae4fa899d248e67913b349dcf58cf9e6b60fb1a0410",
+      "explorerUrl": "https://signet.tachibtcscan.com/tx/6b6b343704eab1d0a1b79ae4fa899d248e67913b349dcf58cf9e6b60fb1a0410"
+    }
+  }
+}
