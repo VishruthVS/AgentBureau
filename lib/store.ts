@@ -86,7 +86,7 @@ const DATA_DIR = path.join(process.env.VERCEL ? "/tmp" : process.cwd(), "agentbu
 const STORE_PATH = path.join(DATA_DIR, "store.json");
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL?.replace(/\/+$/, "");
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
-const REDIS_PREFIX = process.env.UPSTASH_REDIS_PREFIX ?? "agentbureau:prod:";
+const REDIS_PREFIX = process.env.UPSTASH_REDIS_PREFIX ?? (process.env.VERCEL ? "agentbureau:prod:" : "agentbureau:dev:");
 const STORE_KEY = `${REDIS_PREFIX}store`;
 const LOCK_KEY = `${REDIS_PREFIX}lock`;
 const hasRedis = Boolean(REDIS_URL && REDIS_TOKEN);
@@ -159,6 +159,22 @@ async function withDistributedLock<T>(fn: () => Promise<T>): Promise<T> {
   } finally {
     await redisCommand(["EVAL", "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, LOCK_KEY, token]);
   }
+}
+
+export async function getStoreStatus(): Promise<{ backend: "upstash-redis" | "json-file"; configured: boolean; ready: boolean; error?: string }> {
+  if (hasRedis) {
+    try {
+      const response = await redisCommand(["PING"]);
+      if (response !== "PONG") throw new Error("Unexpected Redis ping response");
+      return { backend: "upstash-redis", configured: true, ready: true };
+    } catch {
+      return { backend: "upstash-redis", configured: true, ready: false, error: "Upstash connection failed; check the REST URL and token." };
+    }
+  }
+  if (process.env.VERCEL) {
+    return { backend: "upstash-redis", configured: false, ready: false, error: "Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN." };
+  }
+  return { backend: "json-file", configured: false, ready: true };
 }
 
 export async function getStore(): Promise<StoreData> {

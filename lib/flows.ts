@@ -357,15 +357,24 @@ export async function agentBureauPaidFlow(target: string) {
 // AgentShield
 // ---------------------------------------------------------------------------
 
-export async function agentShieldFlow(params: { payee: string; amount: string; category?: string; execute?: boolean }) {
+export async function agentShieldFlow(params: { payee: string; amount: string; category?: string; execute?: boolean; acknowledgeRiskDeny?: boolean }) {
   const payee = params.payee as `0x${string}`;
   const amount = BigInt(params.amount);
   const category = id32(params.category ?? "agentbureau:data");
   const jobId = newId("shield");
 
+  // Resolve both guards before any write. A contract allowlist pass alone must
+  // never be presented as an overall risk approval or trigger execution.
   const check = await simulateContract("SpendVault", "spend", [payee, amount, category]);
+  const risk = await checkRisk(payee, amount);
+  const riskDenied = risk.decision === "deny";
+  const executionBlockedReason = check.ok && params.execute && riskDenied && !params.acknowledgeRiskDeny
+    ? "risk_denial_requires_explicit_operator_acknowledgement"
+    : undefined;
+  const riskOverrideUsed = Boolean(check.ok && params.execute && riskDenied && params.acknowledgeRiskDeny);
+
   let spend: Awaited<ReturnType<typeof writeContract>> | undefined;
-  if (check.ok && params.execute) {
+  if (check.ok && params.execute && !executionBlockedReason) {
     spend = await writeContract("SpendVault", "spend", [payee, amount, category]);
     await recordTachiGasCost("agentshield", spend, jobId);
   }
@@ -381,22 +390,33 @@ export async function agentShieldFlow(params: { payee: string; amount: string; c
       jobId,
       txId: spend.txHash,
       explorerUrl: spend.explorerUrl,
-      memo: "policy-approved spend",
+      memo: riskOverrideUsed ? "policy-approved spend after explicit risk override" : "policy-approved spend",
     });
   }
 
-  const risk = await checkRisk(payee, amount);
+  const verdict = !check.ok
+    ? "REJECTED"
+    : riskDenied
+      ? spend ? "EXECUTED_WITH_RISK_OVERRIDE" : "POLICY_ALLOWED_RISK_REVIEW_REQUIRED"
+      : spend ? "EXECUTED" : "POLICY_ALLOWED";
   await recordDecision({
     idea: "agentshield",
     counterparty: payee,
     jobId,
-    memo: `${check.ok ? "ALLOWED" : "REJECTED"}${params.execute ? " EXECUTED" : " SIMULATED"}: ${check.reason}; risk ${risk.score}/100 ${risk.decision}`,
+    memo: `${verdict}: contract policy ${check.ok ? "allowed" : "rejected"} (${check.reason}); risk ${risk.score}/100 ${risk.decision}${executionBlockedReason ? "; execution blocked pending explicit risk acknowledgement" : ""}`,
   });
 
   return {
-    policy: { allowed: check.ok, reason: check.reason, spend },
+    policy: { allowed: check.ok, reason: check.reason },
     risk,
-    verdict: check.ok ? "ALLOWED" : "REJECTED",
+    execution: {
+      requested: Boolean(params.execute),
+      executed: Boolean(spend),
+      blockedReason: executionBlockedReason,
+      riskOverrideUsed: Boolean(spend && riskOverrideUsed),
+      ...(spend ? { txHash: spend.txHash, explorerUrl: spend.explorerUrl } : {}),
+    },
+    verdict,
   };
 }
 

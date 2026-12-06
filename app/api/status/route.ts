@@ -3,6 +3,7 @@ import { missingDemoCustomer, missingForAgentBureau, optionalMissing, publicConf
 import { accountBalanceHbar, getTopicInfo, getTokenInfo } from "@/lib/hedera";
 import { getTachi, tachiSats } from "@/lib/tachi";
 import { loadDeployments } from "@/lib/contracts";
+import { getStoreStatus } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export async function GET() {
   const cfg = publicConfig();
   const missing = missingForAgentBureau();
   const optional = optionalMissing();
-  const [balance, topic, receiptToken, tachi] = await Promise.all([
+  const [balance, topic, receiptToken, tachi, storage] = await Promise.all([
     accountBalanceHbar().then((value) => ({ value })).catch((err) => ({ error: errorText(err) })),
     cfg.hedera.topicId
       ? getTopicInfo(cfg.hedera.topicId).then((value) => ({ value })).catch((err) => ({ error: errorText(err) }))
@@ -25,6 +26,7 @@ export async function GET() {
         return { error: errorText(err) };
       }
     })(),
+    getStoreStatus(),
   ]);
   const hedera: Record<string, unknown> = {};
   if ("value" in balance) hedera.balanceHbar = balance.value;
@@ -41,13 +43,14 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    ok: missing.length === 0,
+    ok: missing.length === 0 && storage.ready,
     missing,
     demoCustomerMissing: missingDemoCustomer(),
     optionalMissing: optional,
     config: cfg,
     hedera,
     tachi: tachiData,
+    storage,
   });
 }
 
